@@ -1,0 +1,82 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Montserrat:wght@400&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "DM Sans", sans-serif;
+  --font-serif: "Playfair Display", serif;
+}
+
+@layer base {
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; min-width: 320px; background: #f7efe5; color: #42352f; font-family: "DM Sans", sans-serif; }
+  button, a { -webkit-tap-highlight-color: transparent; }
+  button { cursor: pointer; }
+  a { text-decoration: none; }
+  ::selection { background: #d9b6b0; color: #42352f; }
+}
+
+html.dark {
+  filter: invert(.88) hue-rotate(180deg);
+  background: #1e1b1a;
+}
+
+html.dark img,
+html.dark video,
+html.dark canvas,
+html.dark [style*="background-image"] {
+  filter: invert(1.12) hue-rotate(180deg);
+}
+
+.admin-legacy-sidebar { display: none !important; }
+
+@media (min-width: 1024px) {
+  .admin-content { margin-left: 240px !important; }
+}
+
+@layer components {
+  .section { @apply mx-auto max-w-7xl px-5 py-20 lg:px-8 lg:py-28; }
+  .section-heading { @apply mx-auto max-w-2xl text-center; }
+  .section-heading h2 { @apply mt-5 font-serif text-4xl sm:text-5xl; }
+  .section-heading p { @apply mt-4 leading-7 text-[#6f5d53]; }
+  .eyebrow { @apply inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#c77d65]; }
+  .button-primary { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#c77d65] px-6 py-3 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#b86d55]; }
+  .button-secondary { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#42352f]/25 px-6 py-3 text-sm font-semibold transition hover:bg-[#42352f] hover:text-white; }
+  .button-light { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#f7efe5] px-6 py-3 text-sm font-semibold text-[#42352f] transition hover:-translate-y-0.5; }
+  .icon-button { @apply grid h-10 w-10 place-items-center rounded-full transition hover:bg-[#42352f]/5; }
+  .count-badge { @apply absolute right-0 top-0 grid h-4 min-w-4 place-items-center rounded-full bg-[#c77d65] px-1 text-[9px] font-bold text-white; }
+  .badge { @apply rounded-full px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em]; }
+  .category-card { @apply relative overflow-hidden rounded-[1.7rem]; }
+  .desktop-nav-link { font-family: 'Montserrat', sans-serif; text-transform: uppercase; }
+  .mobile-nav-link { font-family: 'Montserrat', sans-serif; font-size: 12px; font-weight: 400; letter-spacing: 2px; text-transform: uppercase; }
+  .mobile-nav-panel { overflow: hidden; animation: mobile-nav-open .28s ease-out both; transform-origin: top; }
+  .mobile-nav-item { display: block; transition: color .2s ease, transform .2s ease; animation: mobile-nav-item-in .32s ease-out backwards; }
+  .mobile-nav-item:hover, .mobile-nav-item:active { color: #c77d65; transform: translateX(6px); }
+  .input { @apply min-h-12 w-full rounded-xl border border-[#42352f]/15 bg-white/55 px-4 py-3 text-sm outline-none transition focus:border-[#c77d65] focus:ring-2 focus:ring-[#c77d65]/15; }
+  .field { @apply flex flex-col gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#8b7569]; }
+  .field span { @apply font-normal normal-case tracking-normal; }
+  .choice { @apply flex cursor-pointer items-center gap-4 rounded-2xl border border-[#42352f]/15 p-4 transition; }
+  .choice-active { @apply border-[#c77d65] bg-[#c77d65]/5; }
+  .choice input { @apply accent-[#c77d65]; }
+  .choice span { @apply flex flex-col gap-1; }
+  .choice small { @apply text-xs font-normal leading-5 text-[#8b7569]; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  main > section { animation: reveal .45s ease-out both; }
+  @keyframes reveal { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+}
+
+@keyframes mobile-nav-open {
+  from { opacity: 0; transform: translateY(-10px) scaleY(.92); }
+  to { opacity: 1; transform: translateY(0) scaleY(1); }
+}
+
+@keyframes mobile-nav-item-in {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-nav-panel, .mobile-nav-item { animation: none !important; transition: none !important; }
+}
