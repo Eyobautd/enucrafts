@@ -7,11 +7,10 @@ export function RequestStatus() {
   const [searchParams] = useSearchParams()
   const queryRequest = searchParams.get('request') || ''
   const queryType = searchParams.get('type') as 'purchase' | 'custom' | null
-  const queryPhone = searchParams.get('phone') || ''
   const navigate = useNavigate()
   const [input, setInput] = useState(requestNumber || queryRequest)
   const [requestType, setRequestType] = useState<'purchase' | 'custom'>(queryType === 'custom' ? 'custom' : 'purchase')
-  const [phone, setPhone] = useState(queryPhone)
+  const [phone, setPhone] = useState('')
   const [request, setRequest] = useState<Record<string, any> | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -34,7 +33,7 @@ export function RequestStatus() {
     <section className="section text-center">
       <h1 className="font-serif text-5xl">Check Your Request Status</h1>
       <p className="mt-4 text-[#6f5d53]">Enter the request ID copied from your confirmation.</p>
-      <form onSubmit={(e) => { e.preventDefault(); navigate(`/track-request?request=${encodeURIComponent(input.trim())}&type=${requestType}&phone=${encodeURIComponent(phone.trim())}`) }} className="mx-auto mt-7 max-w-md">
+      <form onSubmit={(e) => { e.preventDefault(); navigate(`/track-request?request=${encodeURIComponent(input.trim())}&type=${requestType}`) }} className="mx-auto mt-7 max-w-md">
         <select value={requestType} onChange={(e) => setRequestType(e.target.value as 'purchase' | 'custom')} className="input"><option value="purchase">Regular Purchase</option><option value="custom">Custom Request</option></select>
         <input required value={input} onChange={(e) => setInput(e.target.value)} className="input" placeholder="Request ID" />
         <input required value={phone} onChange={(e) => setPhone(e.target.value)} className="input mt-3" placeholder={requestType === 'custom' ? 'Phone number or email used in request' : 'Phone number used in request'} />

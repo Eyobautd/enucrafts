@@ -1,6 +1,7 @@
 import fs from 'fs'
 import CustomRequest from '../models/CustomRequest.js'
 import { AppError } from '../utils/AppError.js'
+import { getUploadDirectory } from '../utils/uploadPaths.js'
 
 export async function createCustomRequest(req, res, next) {
   try {
@@ -33,7 +34,6 @@ export async function createCustomRequest(req, res, next) {
       preferredColors: req.body.preferredColors ? req.body.preferredColors.split(',').map((item) => item.trim()).filter(Boolean) : [],
       size: req.body.size?.trim(),
       additionalInstructions: req.body.additionalInstructions?.trim(),
-      budget: req.body.budget ? Number(req.body.budget) : undefined,
       referenceImages,
       status: 'pending',
       statusHistory: [{ previousStatus: null, newStatus: 'pending', changedBy: req.session?.userId }],
@@ -53,13 +53,13 @@ export async function createCustomRequest(req, res, next) {
 
 export async function getCustomRequestStatus(req, res, next) {
   try {
-    const verification = req.query.phone?.trim()
+    const verification = req.body.verification?.trim()
     if (!verification) throw new AppError('Phone number or email is required', 400)
     const request = await CustomRequest.findOne({ requestNumber: req.params.requestNumber })
-    if (!request) throw new AppError('Custom request not found', 404)
-    if (request.phone !== verification && request.email !== verification) {
-      throw new AppError('Request verification failed', 403)
+    if (!request || (request.phone !== verification && request.email !== verification)) {
+      throw new AppError('Request not found or verification failed', 404)
     }
+
     res.status(200).json({ success: true, data: {
       requestNumber: request.requestNumber,
       requestType: 'custom',
@@ -67,6 +67,26 @@ export async function getCustomRequestStatus(req, res, next) {
       createdAt: request.createdAt,
       statusHistory: request.statusHistory,
     } })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function getCustomReferenceImage(req, res, next) {
+  try {
+    const request = await CustomRequest.findOne({ requestNumber: req.params.requestNumber })
+    const index = Number(req.params.index)
+    const reference = request?.referenceImages?.[index]
+    if (!reference) throw new AppError('Reference image not found', 404)
+    if (/^https?:\/\//i.test(reference)) {
+      const parsed = new URL(reference)
+      if (!['localhost', '127.0.0.1'].includes(parsed.hostname)) return res.redirect(reference)
+      const filename = decodeURIComponent(parsed.pathname.split('/').pop() || '')
+      return res.sendFile(filename, { root: getUploadDirectory('custom') })
+    }
+    const filename = decodeURIComponent(reference.split(/[?#]/)[0].split('/').pop() || '')
+    if (!filename || filename.includes('..')) throw new AppError('Reference image not found', 404)
+    res.sendFile(filename, { root: getUploadDirectory('custom') })
   } catch (error) {
     next(error)
   }

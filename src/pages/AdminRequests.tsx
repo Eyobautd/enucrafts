@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AdminMobileNav } from '../components/AdminMobileNav'
-import { getUnifiedActive, updateUnifiedStatus } from '../services/api'
+import { getCustomReferenceImage, getProductById, getUnifiedActive, updateUnifiedStatus } from '../services/api'
 
 interface UnifiedRequest {
   _id: string
@@ -14,7 +14,7 @@ interface UnifiedRequest {
   email?: string
   status: string
   adminNotes?: string
-  items?: Array<{ name: string; quantity: number; price: number }>
+  items?: Array<{ name: string; quantity: number; price: number; product?: string; image?: string }>
   details?: any
   deliveryAddress?: string
   totalAmount?: number
@@ -30,6 +30,11 @@ export function AdminRequests() {
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [selectedStatus, setSelectedStatus] = useState<Record<string, string>>({})
   const [selected, setSelected] = useState<UnifiedRequest | null>(null)
+  const [itemImages, setItemImages] = useState<Record<string, string>>({})
+  const [referenceImageUrls, setReferenceImageUrls] = useState<Record<string, string>>({})
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
+  const [notice, setNotice] = useState('')
 
   const load = () => {
     setLoading(true)
@@ -39,17 +44,67 @@ export function AdminRequests() {
       .finally(() => setLoading(false))
   }
   useEffect(load, [type, status])
+  useEffect(() => {
+    if (selected?.requestType !== 'purchase') return
+    const loadImages = async () => {
+      const images: Record<string, string> = {}
+      await Promise.all((selected.items || []).map(async (item) => {
+        if (item.image) images[String(item.product)] = item.image
+        else if (item.product) {
+          try {
+            const product = await getProductById(String(item.product))
+            if (product.images[0]) images[String(item.product)] = product.images[0]
+          } catch {
+            // Missing products remain represented by the placeholder.
+          }
+        }
+      }))
+      setItemImages(images)
+    }
+    void loadImages()
+  }, [selected])
+  useEffect(() => {
+    if (selected?.requestType !== 'custom') return
+    let cancelled = false
+    const urls: string[] = []
+    Promise.all((selected.details?.referenceImages || []).map(async (_image: string, index: number) => {
+      try {
+        const url = await getCustomReferenceImage(selected.requestNumber, index)
+        urls.push(url)
+        return [`${selected.requestNumber}-${index}`, url] as const
+      } catch {
+        return [`${selected.requestNumber}-${index}`, '/hero-studio.png'] as const
+      }
+    })).then((entries) => {
+      if (!cancelled) setReferenceImageUrls(Object.fromEntries(entries))
+    })
+    return () => {
+      cancelled = true
+      urls.forEach((url) => URL.revokeObjectURL(url))
+    }
+  }, [selected])
 
   const verifyStatus = async (request: UnifiedRequest) => {
+    if (savingRef.current) return
+    savingRef.current = true
+    setSaving(true)
+    setError('')
     try {
       await updateUnifiedStatus(request.requestType, request._id, {
         status: selectedStatus[request._id] || request.status,
         adminNotes: notes[request._id],
+        expectedStatus: request.status,
       })
       window.dispatchEvent(new Event('requests-updated'))
       load()
+      setSelected(null)
+      setNotice('Status updated successfully.')
+      window.setTimeout(() => setNotice(''), 3000)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Status update failed')
+    } finally {
+      savingRef.current = false
+      setSaving(false)
     }
   }
 
@@ -80,12 +135,14 @@ export function AdminRequests() {
             <p className="mt-2 text-sm"><strong>Phone:</strong> {selected.customerPhone || selected.phone}</p>
             <p className="mt-2 text-sm"><strong>Email:</strong> {selected.customerEmail || selected.email}</p>
             <p className="mt-2 text-sm"><strong>Delivery:</strong> {selected.deliveryAddress || 'Custom request - contact customer'}</p>
-            {selected.requestType === 'purchase' ? <div className="mt-5 rounded-2xl border border-[#42352f]/10 p-4">{selected.items?.map((item, index) => <p key={index} className="flex justify-between text-sm"><span>{item.name} × {item.quantity}</span><strong>{(item.price * item.quantity).toLocaleString()} ETB</strong></p>)}</div> : <div className="mt-5 rounded-2xl border border-[#42352f]/10 p-4 text-sm"><p><strong>Craft:</strong> {selected.details?.craftType}</p><p className="mt-2"><strong>Description:</strong> {selected.details?.description}</p><p className="mt-2"><strong>Colors:</strong> {selected.details?.preferredColors?.join(', ')}</p><p className="mt-2"><strong>Size:</strong> {selected.details?.size}</p><p className="mt-2"><strong>Budget:</strong> {selected.details?.budget?.toLocaleString()} ETB</p><p className="mt-2"><strong>Instructions:</strong> {selected.details?.additionalInstructions || '-'}</p></div>}
+            {selected.requestType === 'purchase' ? <div className="mt-5 rounded-2xl border border-[#42352f]/10 p-4">{selected.items?.map((item, index) => <div key={index} className="flex items-center gap-3 text-sm"><img src={item.image || itemImages[String(item.product)] || '/hero-studio.png'} alt="" className="h-12 w-12 rounded-xl object-cover" /><span className="flex-1">{item.name} × {item.quantity}</span><strong>{(item.price * item.quantity).toLocaleString()} ETB</strong></div>)}</div> : <div className="mt-5 rounded-2xl border border-[#42352f]/10 p-4 text-sm"><p><strong>Craft:</strong> {selected.details?.craftType}</p><p className="mt-2"><strong>Description:</strong> {selected.details?.description}</p><p className="mt-2"><strong>Colors:</strong> {selected.details?.preferredColors?.join(', ')}</p><p className="mt-2"><strong>Size:</strong> {selected.details?.size}</p>{selected.details?.budget != null && <p className="mt-2"><strong>Budget:</strong> {selected.details.budget.toLocaleString()} ETB</p>}<p className="mt-2"><strong>Instructions:</strong> {selected.details?.additionalInstructions || '-'}</p><p className="mt-4 font-semibold">Reference Images</p><div className="mt-3 flex flex-wrap gap-3">{selected.details?.referenceImages?.length ? selected.details.referenceImages.map((_image: string, index: number) => { const url = referenceImageUrls[`${selected.requestNumber}-${index}`] || '/hero-studio.png'; return <a key={index} href={url} target="_blank" rel="noreferrer"><img src={url} alt={`Reference ${index + 1}`} className="h-24 w-24 rounded-xl object-cover" /></a> }) : <img src="/hero-studio.png" alt="No reference image" className="h-24 w-24 rounded-xl object-cover" />}</div></div>}
             <label className="field mt-5">Admin notes<textarea rows={3} value={notes[selected._id] ?? selected.adminNotes ?? ''} onChange={(e) => setNotes({ ...notes, [selected._id]: e.target.value })} className="input resize-none" /></label>
-            <div className="mt-5 flex flex-wrap gap-3"><select value={selectedStatus[selected._id] || selected.status} onChange={(e) => setSelectedStatus({ ...selectedStatus, [selected._id]: e.target.value })} className="input max-w-52"><option value="pending">Pending</option><option value="contacted">Contacted</option><option value="accepted">Accepted</option><option value="rejected">Rejected</option><option value="cancelled">Cancelled</option></select><button onClick={() => verifyStatus(selected)} className="button-primary">Verify status</button></div>
+            <div className="mt-5 flex flex-wrap gap-3"><select value={selectedStatus[selected._id] || selected.status} onChange={(e) => setSelectedStatus({ ...selectedStatus, [selected._id]: e.target.value })} className="input max-w-52"><option value="pending">Pending</option><option value="contacted">Contacted</option><option value="accepted">Accepted</option><option value="rejected">Rejected</option><option value="cancelled">Cancelled</option></select><button disabled={saving} onClick={() => verifyStatus(selected)} className="button-primary disabled:opacity-50">{saving ? 'Saving...' : 'Confirm Status'}</button></div>
+            {error && <p className="mt-5 rounded-2xl bg-[#c77d65]/10 p-4 text-sm text-[#c77d65]">{error}</p>}
           </div>
         </div>
       )}
+      {notice && <div className="fixed bottom-5 right-5 z-[100] rounded-2xl bg-[#657b58] px-5 py-3 text-sm text-white shadow-lg">{notice}</div>}
     </div>
   )
 }

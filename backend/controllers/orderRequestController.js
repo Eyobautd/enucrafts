@@ -48,9 +48,9 @@ export async function createOrderRequest(req, res, next) {
       const product = productMap.get(String(item.productId))
       if (!product) throw new AppError('One or more products are unavailable', 400)
       subtotalCents += toCents(product.price) * quantity
-      snapshots.push({ product: product._id, name: product.name, price: product.price, quantity })
+      snapshots.push({ product: product._id, name: product.name, price: product.price, quantity, image: product.images?.[0] })
     }
-    const deliveryFeeCents = toCents(req.body.deliveryFee || 180)
+    const deliveryFeeCents = toCents(180)
     const totalCents = subtotalCents + deliveryFeeCents
     const request = await OrderRequest.create({
       customer: req.session?.userId || undefined,
@@ -110,11 +110,10 @@ export async function getMyOrderRequests(req, res, next) {
 
 export async function getOrderRequestStatus(req, res, next) {
   try {
-    const phone = req.query.phone?.trim()
+    const phone = req.body.verification?.trim()
     if (!phone) throw new AppError('Phone number is required', 400)
     const request = await OrderRequest.findOne({ requestNumber: req.params.requestNumber })
-    if (!request) throw new AppError('Order request not found', 404)
-    if (request.phone !== phone) throw new AppError('Request verification failed', 403)
+    if (!request || request.phone !== phone) throw new AppError('Request not found or verification failed', 404)
     res.status(200).json({ success: true, data: {
       requestNumber: request.requestNumber,
       requestType: 'purchase',

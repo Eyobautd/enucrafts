@@ -12,9 +12,16 @@ const loginLimiter = rateLimit({
   legacyHeaders: false,
   message: { success: false, message: 'Too many login attempts. Try again later.' },
 })
+const registrationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many registration attempts. Try again later.' },
+})
 
 router.get('/csrf', issueCsrfToken)
-router.post('/register', requireCsrf, register)
+router.post('/register', requireCsrf, registrationLimiter, register)
 router.post('/login', requireCsrf, loginLimiter, login)
 router.post('/logout', requireCsrf, requireAuth, logout)
 router.get('/me', requireAuth, me)

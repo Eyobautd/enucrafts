@@ -81,28 +81,42 @@ export async function getUnifiedHistory(req, res, next) {
 export async function updateUnifiedStatus(req, res, next) {
   try {
     const { requestType, id } = req.params
-    const { status, adminNotes } = req.body
+    const { status, adminNotes, expectedStatus } = req.body
+    if (!['purchase', 'custom'].includes(requestType)) throw new AppError('Invalid request type', 400)
     if (!allStatuses.includes(status)) throw new AppError('Invalid status', 400)
+    if (!expectedStatus) throw new AppError('Expected status is required', 400)
     const Model = requestType === 'custom' ? CustomRequest : OrderRequest
-    const request = await Model.findById(id)
-    if (!request) throw new AppError('Request not found', 404)
+    const current = await Model.findById(id).select('status adminNotes')
+    if (!current) throw new AppError('Request not found', 404)
+    const request = current
     if (finalStatuses.includes(request.status)) throw new AppError('Finalized requests are read-only', 409)
     if (!transitions[request.status]?.includes(status)) {
       throw new AppError(`Cannot change status from ${request.status} to ${status}`, 400)
     }
     const previousStatus = request.status
-    request.status = status
-    request.adminNotes = adminNotes?.trim() || request.adminNotes
-    request.handledBy = req.session.userId
-    request.statusHistory.push({
-      previousStatus,
-      newStatus: status,
-      changedBy: req.session.userId,
-      changedAt: new Date(),
-    })
-    if (finalStatuses.includes(status)) request.finalizedAt = new Date()
-    await request.save()
-    res.status(200).json({ success: true, data: request })
+    const update = {
+      $set: {
+        status,
+        adminNotes: adminNotes?.trim() || current.adminNotes,
+        handledBy: req.session.userId,
+        ...(finalStatuses.includes(status) ? { finalizedAt: new Date() } : {}),
+      },
+      $push: {
+        statusHistory: {
+          previousStatus,
+          newStatus: status,
+          changedBy: req.session.userId,
+          changedAt: new Date(),
+        },
+      },
+    }
+    const updated = await Model.findOneAndUpdate(
+      { _id: id, status: expectedStatus },
+      update,
+      { new: true, runValidators: true },
+    )
+    if (!updated) throw new AppError('Request status changed concurrently. Refresh and try again.', 409)
+    res.status(200).json({ success: true, data: updated })
   } catch (error) {
     next(error)
   }

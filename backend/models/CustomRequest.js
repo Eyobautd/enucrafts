@@ -1,10 +1,11 @@
 import mongoose from 'mongoose'
+import crypto from 'crypto'
 
 const customRequestSchema = new mongoose.Schema({
   requestNumber: {
     type: String,
     unique: true,
-    default: () => `CUSTOM-${Date.now().toString().slice(-8)}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+    default: () => `CUSTOM-${Date.now().toString().slice(-8)}-${crypto.randomBytes(6).toString('hex').toUpperCase()}`,
   },
   customer: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   customerName: {

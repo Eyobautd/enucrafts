@@ -1,10 +1,12 @@
 import mongoose from 'mongoose'
+import crypto from 'crypto'
 
 const requestItemSchema = new mongoose.Schema({
   product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
   name: { type: String, required: true, trim: true },
   price: { type: Number, required: true, min: 0 },
   quantity: { type: Number, required: true, min: 1 },
+  image: { type: String, trim: true },
 }, { _id: false })
 
 const statusHistorySchema = new mongoose.Schema({
@@ -18,7 +20,7 @@ const orderRequestSchema = new mongoose.Schema({
   requestNumber: {
     type: String,
     unique: true,
-    default: () => `REQ-${Date.now().toString().slice(-8)}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+    default: () => `REQ-${Date.now().toString().slice(-8)}-${crypto.randomBytes(6).toString('hex').toUpperCase()}`,
   },
   customer: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   customerName: { type: String, required: true, trim: true },

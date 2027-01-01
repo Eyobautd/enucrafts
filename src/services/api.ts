@@ -1,7 +1,23 @@
 import type { ApiCategory, ApiProduct, Product } from '../types'
 
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/$/, '')
-const API_ORIGIN = API_URL.replace(/\/api$/, '')
+const API_URL = (import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')).replace(/\/$/, '')
+const API_ORIGIN = API_URL.startsWith('/') ? window.location.origin : API_URL.replace(/\/api$/, '')
+
+export function resolveApiUrl(url: string) {
+  if (/^https?:\/\//i.test(url)) {
+    const parsed = new URL(url)
+    if (parsed.hostname === 'localhost' && parsed.port === '5173') {
+      parsed.protocol = 'http:'
+      parsed.port = '5000'
+    }
+    return parsed.toString()
+  }
+  const normalized = url.replace(/^\/+/, '')
+  if (!normalized.includes('/')) {
+    return new URL(`/uploads/custom/${encodeURIComponent(normalized)}`, API_ORIGIN).toString()
+  }
+  return new URL(`/${normalized}`, API_ORIGIN).toString()
+}
 let csrfToken = ''
 
 export function setCsrfToken(token: string) {
@@ -117,6 +133,20 @@ export async function uploadProductImages(files: File[]) {
   const body = await response.json().catch(() => ({ success: false, message: 'Invalid server response' }))
   if (!response.ok) throw new Error(body.message || `Upload failed (${response.status})`)
   return body.data.urls.map((url: string) => new URL(url, API_ORIGIN).toString())
+}
+
+export async function uploadCategoryImage(file: File) {
+  const formData = new FormData()
+  formData.append('image', file)
+  const response = await fetch(`${API_URL}/uploads/category-image`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: csrfToken ? { 'x-csrf-token': csrfToken } : {},
+    body: formData,
+  })
+  const body = await response.json().catch(() => ({ success: false, message: 'Invalid server response' }))
+  if (!response.ok) throw new Error(body.message || `Upload failed (${response.status})`)
+  return new URL(body.data.url, API_ORIGIN).toString()
 }
 
 export async function registerCustomer(name: string, email: string, password: string) {
@@ -282,10 +312,22 @@ export async function getMyOrderRequests() {
 
 export async function getOrderRequestStatus(requestNumber: string, phone = '', requestType: 'purchase' | 'custom' = 'purchase') {
   const path = requestType === 'custom'
-    ? `/custom-requests/status/${encodeURIComponent(requestNumber)}?phone=${encodeURIComponent(phone)}`
-    : `/order-requests/status/${encodeURIComponent(requestNumber)}?phone=${encodeURIComponent(phone)}`
-  const response = await request<ApiResponse<Record<string, any>>>(path)
+    ? `/custom-requests/status/${encodeURIComponent(requestNumber)}`
+    : `/order-requests/status/${encodeURIComponent(requestNumber)}`
+  const response = await request<ApiResponse<Record<string, any>>>(path, {
+    method: 'POST',
+    body: JSON.stringify({ verification: phone }),
+  })
   return response.data
+}
+
+export async function getCustomReferenceImage(requestNumber: string, index: number) {
+  const response = await fetch(`${API_URL}/custom-requests/admin/${encodeURIComponent(requestNumber)}/reference-images/${index}`, {
+    credentials: 'include',
+  })
+  if (!response.ok) throw new Error('Reference image unavailable')
+  const blob = await response.blob()
+  return URL.createObjectURL(blob)
 }
 
 export async function updateOrderRequestStatus(id: string, status: string, adminNotes?: string) {
